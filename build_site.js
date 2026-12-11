@@ -53,7 +53,7 @@ const SKIP_TOP = new Set(['dist', 'content', 'admin', 'node_modules', '.git', '.
   'build_site.js', 'netlify.toml', 'README.md', '.gitignore', 'package.json', 'package-lock.json']);
 
 const warnings = [];
-const warn = (msg) => { warnings.push(msg); };
+const warn = (msg) => { if (!warnings.includes(msg)) warnings.push(msg); };
 
 /* ---------- 작은 도구들 ---------- */
 const read = (p) => fs.readFileSync(p, 'utf8').replace(/^﻿/, '');
@@ -591,6 +591,35 @@ function buildSitemapAndRobots(boardResults) {
   write(path.join(DIST, 'sitemap.xml'), xml);
 }
 
+/* ---------- RSS (dist/rss.xml): 소식·BLOG 새 글을 네이버 서치어드바이저 등에 알리는 파일 ---------- */
+function buildRss(boardResults) {
+  if (NOINDEX) return 0;
+  const base = SITE_URL || URL_PLACEHOLDER;
+  const cdata = (s) => `<![CDATA[${String(s).replace(/]]>/g, ']]]]><![CDATA[>')}]]>`;
+  const rfc822 = (d) => new Date(`${d}T09:00:00+09:00`).toUTCString();
+  const items = boardResults
+    .flatMap(({ board, posts }) => posts.map((p) => ({ board, p })))
+    .sort((a, b) => (a.p.date < b.p.date ? 1 : a.p.date > b.p.date ? -1 : 0))
+    .slice(0, 50);
+  const xml = '<?xml version="1.0" encoding="UTF-8"?>\n' +
+    '<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom" xmlns:content="http://purl.org/rss/1.0/modules/content/">\n<channel>\n' +
+    `  <title>${esc(SITE_NAME)}</title>\n  <link>${esc(base)}/</link>\n` +
+    `  <description>${esc('통인익스프레스 가맹팀의 소식과 블로그 글입니다.')}</description>\n  <language>ko</language>\n` +
+    `  <lastBuildDate>${new Date().toUTCString()}</lastBuildDate>\n` +
+    `  <atom:link href="${esc(base)}/rss.xml" rel="self" type="application/rss+xml"/>\n` +
+    items.map(({ board, p }) => {
+      const link = esc(`${base}/${p.url}`);
+      const cover = p.image ? `<p><img src="${esc(localSrc(p.image, `${base}/`))}" alt="${esc(p.title)}"></p>\n` : '';
+      const full = cover + markdown(p.md, `${base}/`, `${board.src}/${p.name}`);
+      return `  <item>\n    <title>${esc(p.title)}</title>\n    <link>${link}</link>\n    <guid isPermaLink="true">${link}</guid>\n` +
+        `    <category>${esc(p.category || board.label)}</category>\n` +
+        (p.date ? `    <pubDate>${rfc822(p.date)}</pubDate>\n` : '') +
+        `    <description>${cdata(p.summary || p.title)}</description>\n    <content:encoded>${cdata(full)}</content:encoded>\n  </item>`;
+    }).join('\n') + '\n</channel>\n</rss>\n';
+  write(path.join(DIST, 'rss.xml'), xml);
+  return items.length;
+}
+
 /* ---------- 실행 ---------- */
 function main() {
   fs.rmSync(DIST, { recursive: true, force: true });
@@ -615,6 +644,7 @@ function main() {
   });
   const faqCount = buildFaq();
   buildSitemapAndRobots(results);
+  const rssCount = buildRss(results);
 
   console.log('✔ dist 폴더를 만들었어요.');
   results.forEach(({ board, posts, drafts, tabs }) => {
@@ -625,6 +655,7 @@ function main() {
     if (drafts.length) console.log(`      · 임시저장(draft)이라 만들지 않은 글: ${drafts.map((d) => d.name).join(', ')}`);
   });
   if (faqCount) console.log(`  - FAQ 전체 페이지: dist/faq.html (질문 ${faqCount}개)`);
+  if (rssCount) console.log(`  - RSS: dist/rss.xml (글 ${rssCount}개)`);
   console.log(`  - 공개 주소: ${SITE_URL || `아직 없음 → sitemap.xml에 '${URL_PLACEHOLDER}'로 표시`}`);
   console.log(`  - 검색 제외(noindex): ${NOINDEX ? '켜짐' : '꺼짐'}`);
   if (warnings.length) {
