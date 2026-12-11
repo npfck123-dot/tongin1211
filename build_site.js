@@ -50,7 +50,7 @@ const SITE_NAME = '통인익스프레스 가맹팀';
 
 /* dist로 복사하지 않는 것 (프로그램·원고·설정 파일) */
 const SKIP_TOP = new Set(['dist', 'content', 'admin', 'node_modules', '.git', '.github', '.netlify',
-  'build_site.js', 'netlify.toml', 'package.json', 'package-lock.json']);
+  'build_site.js', 'netlify.toml', 'README.md', '.gitignore', 'package.json', 'package-lock.json']);
 
 const warnings = [];
 const warn = (msg) => { warnings.push(msg); };

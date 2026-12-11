@@ -3,7 +3,7 @@
 #        예) repo: tongin-franchise/franchise-homepage
 backend:
   name: github
-  repo: "npfck123-dot/-"
+  repo: "npfck123-dot/tongin1211"
   branch: main
 
 # 글에 넣는 사진이 저장되는 곳 (저장소 안 위치 / 웹페이지에서의 주소)
